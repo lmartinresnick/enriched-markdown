@@ -49,7 +49,14 @@ NS_ASSUME_NONNULL_BEGIN
 // Total laid-out height for the current children at contentWidth (inner width,
 // i.e. bounds width minus horizontal insets), including the vertical insets.
 - (CGFloat)computeContentHeightForWidth:(CGFloat)contentWidth;
+#if !TARGET_OS_OSX
+- (nullable UITargetedPreview *)blockPreview;
+#endif
 
 @end
+
+__BEGIN_DECLS
+NSArray<RCTUIView *> *ENRMDescendantSegmentViews(NSArray<RCTUIView *> *segments);
+__END_DECLS
 
 NS_ASSUME_NONNULL_END
