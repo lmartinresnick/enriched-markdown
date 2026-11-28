@@ -2152,6 +2152,8 @@ static void ENRMSetSubtreeDrawsContent(UIView *view, BOOL draws)
 
 static void ENRMSetViewDrawsContent(UIView *view, BOOL draws)
 {
+  if ([view respondsToSelector:@selector(setBitmapDrawingEnabled:)])
+    [(id<ENRMDroppableContent>)view setBitmapDrawingEnabled:draws];
   if ([view isKindOfClass:[ENRMCodeBlockContainerView class]])
     ENRMSetSubtreeDrawsContent(view, draws);
   else if (draws)
