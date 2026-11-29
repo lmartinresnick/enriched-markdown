@@ -661,6 +661,7 @@ static const uint64_t kENRMUnknownSignature = UINT64_MAX;
       return NO;
     host->_cachedMarkdown = toggleTaskListItemAtIndex(host->_cachedMarkdown, index, checked);
     host->_taskListMarkdown = host->_cachedMarkdown;
+    [host->_renderCoordinator invalidate];
     [host renderMarkdownContent:host->_cachedMarkdown];
     [host emitTaskListItemPress:index checked:checked text:text];
     return YES;
@@ -2632,6 +2633,9 @@ Class<RCTComponentViewProtocol> EnrichedMarkdownCls(void)
           },
           ^(NSString *updatedMarkdown) { [self renderMarkdownContent:updatedMarkdown]; })) {
     _taskListMarkdown = _cachedMarkdown;
+    // A queued pre-toggle result must not restore the old task source.
+    [_renderCoordinator invalidate];
+    [self renderMarkdownContent:_cachedMarkdown];
     return;
   }
 
