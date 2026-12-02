@@ -63,6 +63,11 @@ static void ENRMCollectBitmapOwners(UIView *view, NSMutableArray<UIView *> *resu
     ENRMCollectBitmapOwners(child, result);
 }
 
+@interface ENRMListContainerView (ENRMListClipboardTesting)
+- (void)copyPlainTextToPasteboard;
+- (void)textTapped:(UITapGestureRecognizer *)tap;
+@end
+
 @interface EnrichedMarkdown (ENRMTaskActivationTesting)
 - (void)renderMarkdownContent:(NSString *)markdown;
 - (void)emitTaskListItemPress:(NSInteger)index checked:(BOOL)checked text:(NSString *)text;
@@ -625,7 +630,7 @@ static ENRMListReviewTap *ENRMListReviewTapAtCharacter(UITextView *text, NSUInte
   ENRMListContainerView *view = [[ENRMListContainerView alloc] initWithConfig:config];
   __block NSInteger created = 0;
   __block NSInteger updated = 0;
-  view.createLeafView = ^UIView *(ENRMRenderedSegment *part) {
+  view.createLeafView = ^UIView *(ENRMRenderedSegment *part, CGFloat width) {
     if (part.kind != ENRMSegmentKindText)
       return nil;
     created++;
@@ -666,7 +671,7 @@ static ENRMListReviewTap *ENRMListReviewTapAtCharacter(UITextView *text, NSUInte
   ENRMListContainerView *view = [[ENRMListContainerView alloc] initWithConfig:config];
   NSTextAttachment *attachment = [NSTextAttachment new];
   attachment.bounds = CGRectMake(0, -12, 20, 32);
-  view.createLeafView = ^UIView *(ENRMRenderedSegment *part) {
+  view.createLeafView = ^UIView *(ENRMRenderedSegment *part, CGFloat width) {
     if (part.kind != ENRMSegmentKindText)
       return nil;
     EnrichedMarkdownInternalText *text = [[EnrichedMarkdownInternalText alloc] initWithConfig:config];
@@ -756,4 +761,34 @@ static ENRMListReviewTap *ENRMListReviewTapAtCharacter(UITextView *text, NSUInte
                          .lastObject.signature;
   XCTAssertNotEqual(shifted, checked);
 }
+- (void)testListCopyHonorsLiveCopyLinksAsSetting
+{
+  MarkdownASTNode *label = ENRMTestNode(MarkdownNodeTypeText, @[]);
+  label.content = @"Docs";
+  MarkdownASTNode *link = ENRMTestNode(MarkdownNodeTypeLink, @[ label ]);
+  link.attributes[@"url"] = @"https://example.com/docs";
+  MarkdownASTNode *item =
+      ENRMTestNode(MarkdownNodeTypeListItem, @[ ENRMTestNode(MarkdownNodeTypeParagraph, @[ link ]), ENRMTestTable() ]);
+  MarkdownASTNode *document =
+      ENRMTestNode(MarkdownNodeTypeDocument, @[ ENRMTestNode(MarkdownNodeTypeUnorderedList, @[ item ]) ]);
+  StyleConfig *config = [StyleConfig new];
+  ENRMRenderedSegment *segment =
+      ENRMRenderSegmentsFromAST(document, config, NO, YES, 0, NSLineBreakStrategyNone, NO, 0).firstObject;
+  ENRMListContainerView *view = [[ENRMListContainerView alloc] initWithConfig:config];
+  [view applyListSegment:segment.listSegment];
+  UIPasteboard *pasteboard = UIPasteboard.generalPasteboard;
+  NSArray *originalItems = pasteboard.items;
+  @try {
+    for (NSNumber *enabled in @[ @NO, @YES, @NO ]) {
+      [config setCopyLinksAsMarkdown:enabled.boolValue];
+      [view copyPlainTextToPasteboard];
+      NSString *copied = pasteboard.string;
+      XCTAssertTrue([copied containsString:@"Docs"]);
+      XCTAssertEqual([copied containsString:@"[Docs](https://example.com/docs)"], enabled.boolValue);
+    }
+  } @finally {
+    pasteboard.items = originalItems;
+  }
+}
+
 @end

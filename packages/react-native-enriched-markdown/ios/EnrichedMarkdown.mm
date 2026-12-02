@@ -6,6 +6,7 @@
 #import "ENRMLaidOutSize.h"
 #import "ENRMLatexErrorCoordinator.h"
 #import "ENRMLinkContextMenus.h"
+#import "ENRMLinkPillText.h"
 #import "ENRMLinkRegexProps.h"
 #import "ENRMMarkdownParser.h"
 #import "ENRMPreparedRenderStore.h"
@@ -393,7 +394,8 @@ static const uint64_t kENRMUnknownSignature = UINT64_MAX;
                             }
 
                             EnrichedMarkdownInternalText *view =
-                                [strongSelf createTextViewForRenderedSegment:segment.textResult];
+                                [strongSelf createTextViewForRenderedSegment:segment.textResult
+                                                                     atWidth:[strongSelf contentBounds].size.width];
                             [strongSelf configureStreamingEffectsOfTextSegment:view];
                             [strongSelf animateTextView:view fromTailStart:0];
                             return view;
@@ -574,6 +576,7 @@ static const uint64_t kENRMUnknownSignature = UINT64_MAX;
   ENRMSetWritingDirection(view, _writingDirectionMode, _resolvedLayoutDirection);
   view.listContext = blockquoteSegment.listContext;
   [self configureNestedContainer:view];
+  view.preparedOuterWidth = [self contentBounds].size.width;
   [view applyBlockquoteNode:blockquoteSegment.blockquoteNode];
   return view;
 }
@@ -585,16 +588,17 @@ static const uint64_t kENRMUnknownSignature = UINT64_MAX;
   view.lineBreakStrategy = _lineBreakStrategy;
   view.dynamicProps = _dynamicBlockProps;
   view.accessibilityLabels = _accessibilityLabels;
+  view.spoilerOverlay = _spoilerOverlay;
   view.onSelectionCopy = [self selectionCopyHandler];
 
   __weak EnrichedMarkdown *weakSelf = self;
-  view.createLeafView = ^RCTUIView *(ENRMRenderedSegment *segment) {
+  view.createLeafView = ^RCTUIView *(ENRMRenderedSegment *segment, CGFloat width) {
     EnrichedMarkdown *host = weakSelf;
     if (!host)
       return nil;
     switch (segment.kind) {
       case ENRMSegmentKindText:
-        return [host createTextViewForRenderedSegment:segment.textResult];
+        return [host createTextViewForRenderedSegment:segment.textResult atWidth:width];
       case ENRMSegmentKindTable:
         return [host createTableViewForSegment:segment.tableSegment];
       case ENRMSegmentKindCodeBlock:
@@ -1522,10 +1526,11 @@ static CGSize ENRMRoundedContentSize(CGSize contentSize, CGFloat width)
   ENRMApplySelectionColor(view.textView, selectionProps.selectionColor);
 }
 
-- (EnrichedMarkdownInternalText *)createTextViewForRenderedSegment:(ENRMRenderResult *)segment
+- (EnrichedMarkdownInternalText *)createTextViewForRenderedSegment:(ENRMRenderResult *)segment atWidth:(CGFloat)width
 {
   EnrichedMarkdownInternalText *view = [[EnrichedMarkdownInternalText alloc] initWithConfig:_config];
   view.visibleArea = _visibleArea;
+  [view prepareForWidth:width];
   [self configureTextView:view withRenderedSegment:segment];
   view.onSelectionCopy = [self selectionCopyHandler];
 
@@ -1569,6 +1574,7 @@ static CGSize ENRMRoundedContentSize(CGSize contentSize, CGFloat width)
   tableView.dynamicProps = _dynamicBlockProps;
   ENRMSetWritingDirection(tableView, _writingDirectionMode, _resolvedLayoutDirection);
   tableView.accessibilityLabels = _accessibilityLabels;
+  tableView.spoilerOverlay = _spoilerOverlay;
 
   __weak EnrichedMarkdown *weakSelf = self;
 
@@ -1811,14 +1817,6 @@ static CGSize ENRMRoundedContentSize(CGSize contentSize, CGFloat width)
     [_config setFontScaleMultiplier:_fontScaleObserver.effectiveFontScale];
   }
 
-  if (newViewProps.selectionClipboardConfig != oldViewProps.selectionClipboardConfig) {
-    NSString *clipboardJSON = [NSString stringWithUTF8String:newViewProps.selectionClipboardConfig.c_str()];
-    id clipboard = [NSJSONSerialization JSONObjectWithData:[clipboardJSON dataUsingEncoding:NSUTF8StringEncoding]
-                                                   options:0
-                                                     error:nil];
-    _config.selectionClipboard = [clipboard isKindOfClass:NSDictionary.class] ? clipboard : nil;
-  }
-
   if (applyMarkdownStyleToConfig(_config, newViewProps.markdownStyle, oldViewProps.markdownStyle)) {
     _dirtyFlags |= ENRMDirtyForceHeight | ENRMDirtyRender;
     if (!markdownChanged) {
@@ -2043,12 +2041,20 @@ static CGSize ENRMRoundedContentSize(CGSize contentSize, CGFloat width)
     [self pushAccessibilityLabelsToSegments];
   }
 
+  if (newViewProps.copyLinksAs != oldViewProps.copyLinksAs) {
+    [_config setCopyLinksAsMarkdown:newViewProps.copyLinksAs == "markdown"];
+  }
+
   if (newViewProps.spoilerOverlay != oldViewProps.spoilerOverlay) {
     NSString *modeStr = [[NSString alloc] initWithUTF8String:newViewProps.spoilerOverlay.c_str()];
     _spoilerOverlay = ENRMSpoilerOverlayFromString(modeStr);
-    for (RCTUIView *segment in ENRMDescendantSegmentViews(_segmentViews)) {
+    for (RCTUIView *segment in _segmentViews) {
       if ([segment isKindOfClass:[EnrichedMarkdownInternalText class]]) {
         ((EnrichedMarkdownInternalText *)segment).spoilerOverlay = _spoilerOverlay;
+      } else if ([segment conformsToProtocol:@protocol(ENRMNestedSegmentHost)]) {
+        ((id<ENRMNestedSegmentHost>)segment).spoilerOverlay = _spoilerOverlay;
+      } else if ([segment isKindOfClass:[TableContainerView class]]) {
+        ((TableContainerView *)segment).spoilerOverlay = _spoilerOverlay;
       }
     }
   }
@@ -2118,6 +2124,12 @@ static void ENRMUpdateViewport(EnrichedMarkdownInternalText *text, ENRMVisibleAr
 
 static void ENRMUpdateNestedViewports(UIView *view, ENRMVisibleArea *area)
 {
+  // A code block hands the area to its pane, which draws only near it. A class check, not
+  // conformsToProtocol:, which is slow on a walk that runs at every scroll event.
+  if ([view isKindOfClass:[ENRMCodeBlockContainerView class]]) {
+    [(ENRMCodeBlockContainerView *)view updateViewportInVisibleArea:area];
+    return;
+  }
   for (UIView *subview in view.subviews) {
     if ([subview isKindOfClass:[EnrichedMarkdownInternalText class]]) {
       ENRMUpdateViewport((EnrichedMarkdownInternalText *)subview, area);
@@ -2134,49 +2146,20 @@ static void ENRMCollectDroppableContent(UIView *view, NSMutableArray<UIView *> *
 {
   if ([view isKindOfClass:[UITextView class]] || [view isKindOfClass:[ENRMBlockSlotSegmentView class]])
     return;
-  if ([view conformsToProtocol:@protocol(ENRMDroppableContent)]) {
+  if ([view conformsToProtocol:@protocol(ENRMDroppableContent)])
     [views addObject:view];
-    // Fork code blocks replace their canvas during layout; retain a stable subtree
-    // owner so visibility and capture also reach canvases created after discovery.
-    if ([view isKindOfClass:[ENRMCodeBlockContainerView class]])
-      return;
-  }
   for (UIView *child in view.subviews)
     ENRMCollectDroppableContent(child, views);
-}
-
-static void ENRMSetSubtreeDrawsContent(UIView *view, BOOL draws)
-{
-  if ([view isKindOfClass:[UITextView class]])
-    return;
-  if ([view conformsToProtocol:@protocol(ENRMDroppableContent)]) {
-    if (draws)
-      [view setNeedsDisplay];
-    else
-      view.layer.contents = nil;
-  }
-  for (UIView *child in view.subviews)
-    ENRMSetSubtreeDrawsContent(child, draws);
 }
 
 static void ENRMSetViewDrawsContent(UIView *view, BOOL draws)
 {
   if ([view respondsToSelector:@selector(setBitmapDrawingEnabled:)])
     [(id<ENRMDroppableContent>)view setBitmapDrawingEnabled:draws];
-  if ([view isKindOfClass:[ENRMCodeBlockContainerView class]])
-    ENRMSetSubtreeDrawsContent(view, draws);
-  else if (draws)
+  if (draws)
     [view setNeedsDisplay];
   else
     view.layer.contents = nil;
-}
-
-static void ENRMDisplayDroppableContent(UIView *view)
-{
-  if ([view conformsToProtocol:@protocol(ENRMDroppableContent)])
-    [view.layer displayIfNeeded];
-  for (UIView *child in view.subviews)
-    ENRMDisplayDroppableContent(child);
 }
 
 // Core Animation commits (and draws the layers that need it) from a before-waiting observer of order
@@ -2211,8 +2194,9 @@ static void ENRMAfterCommit(dispatch_block_t block)
 }
 
 /// Draws only the segments near the visible part of the document. A text segment draws the part of
-/// its text there (ENRMTextViewport); a block segment off screen (a code block, a table, a quote)
-/// drops the bitmaps it drew, and draws again when it comes back.
+/// its text there (ENRMTextViewport), and so does a code block's pane (ENRMCodeBlockContainerView); a
+/// block segment off screen (a table, a quote) drops the bitmaps it drew, and draws again when it
+/// comes back.
 - (void)updateDrawnSegments
 {
 #if !TARGET_OS_OSX
@@ -2297,10 +2281,7 @@ static void ENRMAfterCommit(dispatch_block_t block)
       [drawn addObject:segment];
       // Now, not at the commit: a capture may not commit, and the drop after it must find it drawn.
       ENRMSetViewDrawsContent(segment, YES);
-      if ([segment isKindOfClass:[ENRMCodeBlockContainerView class]])
-        ENRMDisplayDroppableContent(segment);
-      else
-        [segment.layer displayIfNeeded];
+      [segment.layer displayIfNeeded];
     }
   }
   return drawn;
@@ -2470,13 +2451,30 @@ Class<RCTComponentViewProtocol> EnrichedMarkdownCls(void)
       CGPoint segmentPoint = [self convertPoint:point toView:segment];
 #if !TARGET_OS_OSX
       if ([segment pointInside:segmentPoint withEvent:nil]) {
-        return nil;
+        // Only links and images the table handles itself, so a parent still gets taps on plain cells, as on text.
+        if ([(TableContainerView *)segment hasPressableItemAtPoint:segmentPoint includeImages:_enableImagePress]) {
+          return nil;
+        }
+        break;
       }
 #else
+      // The macOS table grid has no item hit-testing yet, so the whole table stays the table's own.
       if (CGRectContainsPoint(segment.bounds, segmentPoint)) {
         return nil;
       }
 #endif
+    }
+
+    if ([segment isKindOfClass:[ENRMBlockquoteContainerView class]]) {
+      CGPoint segmentPoint = [self convertPoint:point toView:segment];
+      if (CGRectContainsPoint(segment.bounds, segmentPoint)) {
+        if ([(ENRMBlockquoteContainerView *)segment handlesTapAtPoint:segmentPoint
+                                                        includeImages:_enableImagePress
+                                                     includeTextPress:_enableTextPress]) {
+          return nil;
+        }
+        continue;
+      }
     }
 
     if (![segment isKindOfClass:[EnrichedMarkdownInternalText class]]) {
@@ -2598,7 +2596,7 @@ Class<RCTComponentViewProtocol> EnrichedMarkdownCls(void)
 - (ENRMSelectionCopyHandler)selectionCopyHandler
 {
   __weak EnrichedMarkdown *weakSelf = self;
-  return ^(NSString *text, NSString *format, NSRange range) {
+  return ^(NSString *text, NSString *format, NSRange range, NSString *markdown) {
     EnrichedMarkdown *strongSelf = weakSelf;
     if (!strongSelf)
       return;
@@ -2609,6 +2607,7 @@ Class<RCTComponentViewProtocol> EnrichedMarkdownCls(void)
           .format = std::string(format.UTF8String),
           .selectionStart = (int)range.location,
           .selectionEnd = (int)NSMaxRange(range),
+          .markdown = std::string(markdown.UTF8String ?: ""),
       });
   };
 }
@@ -2665,8 +2664,10 @@ Class<RCTComponentViewProtocol> EnrichedMarkdownCls(void)
   // Skip while text is selected so the tap only clears the selection.
   if (_enableTextPress && !hadSelection) {
     NSUInteger index = textPressIndexAtTapLocation(textView, recognizer);
-    if (index != NSNotFound)
-      [self emitTextPress:index text:ENRMGetAttributedText(textView).string];
+    if (index != NSNotFound) {
+      NSString *text = ENRMStringByExpandingLinkPillsAtIndex(ENRMGetAttributedText(textView), &index);
+      [self emitTextPress:index text:text];
+    }
   }
 }
 

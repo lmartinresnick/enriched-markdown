@@ -2,6 +2,7 @@
 #import "ENRMBlockquoteContainerView.h"
 #import "ENRMCodeBlockContainerView.h"
 #import "ENRMFeatureFlags.h"
+#import "ENRMLinkPillText.h"
 #if ENRICHED_MARKDOWN_MATH
 #import "ENRMMathContainerView.h"
 #endif
@@ -276,6 +277,7 @@ static CGFloat ENRMFirstContentBaseline(RCTUIView *view, StyleConfig *config)
 #endif
 @property (nonatomic, copy) NSString *cachedMarkdown;
 @property (nonatomic, copy) NSString *cachedPlainText;
+@property (nonatomic, copy) NSString *cachedLinkedPlainText;
 @end
 
 @implementation ENRMListContainerView {
@@ -337,6 +339,25 @@ static CGFloat ENRMFirstContentBaseline(RCTUIView *view, StyleConfig *config)
       [pending addObjectsFromArray:view.subviews];
   }
 }
+- (void)setSpoilerOverlay:(ENRMSpoilerOverlay)spoilerOverlay
+{
+  if (_spoilerOverlay == spoilerOverlay)
+    return;
+  _spoilerOverlay = spoilerOverlay;
+  NSMutableArray<RCTUIView *> *pending = [self.subviews mutableCopy];
+  while (pending.count) {
+    RCTUIView *view = pending.lastObject;
+    [pending removeLastObject];
+    if ([view conformsToProtocol:@protocol(ENRMNestedSegmentHost)])
+      ((id<ENRMNestedSegmentHost>)view).spoilerOverlay = spoilerOverlay;
+    else if ([view isKindOfClass:[EnrichedMarkdownInternalText class]])
+      ((EnrichedMarkdownInternalText *)view).spoilerOverlay = spoilerOverlay;
+    else if ([view isKindOfClass:[TableContainerView class]])
+      ((TableContainerView *)view).spoilerOverlay = spoilerOverlay;
+    else
+      [pending addObjectsFromArray:view.subviews];
+  }
+}
 - (void)applyListSegment:(ENRMListSegment *)segment
 {
   _listSegment = segment;
@@ -344,6 +365,7 @@ static CGFloat ENRMFirstContentBaseline(RCTUIView *view, StyleConfig *config)
   _resolvedLayoutDirection = segment.resolvedLayoutDirection;
   self.cachedMarkdown = markdownFromASTNode(segment.node);
   self.cachedPlainText = plainTextFromASTNode(segment.node);
+  self.cachedLinkedPlainText = plainTextWithMarkdownLinksFromASTNode(segment.node);
   NSArray<ENRMListMarkerDescriptor *> *markers = ENRMListMarkers(segment, self.config);
   NSUInteger index = 0;
   for (MarkdownASTNode *node in segment.node.children) {
@@ -459,8 +481,10 @@ static CGFloat ENRMFirstContentBaseline(RCTUIView *view, StyleConfig *config)
   }
   if (!hadSelection && self.onTextPress) {
     NSUInteger index = textPressIndexAtTapLocation(textView, tap);
-    if (index != NSNotFound)
-      self.onTextPress(index, ENRMGetAttributedText(textView).string);
+    if (index != NSNotFound) {
+      NSString *text = ENRMStringByExpandingLinkPillsAtIndex(ENRMGetAttributedText(textView), &index);
+      self.onTextPress(index, text);
+    }
   }
 }
 - (void)setOuterDirection:(NSWritingDirection)outerDirection
@@ -550,7 +574,7 @@ static CGFloat ENRMFirstContentBaseline(RCTUIView *view, StyleConfig *config)
 {
   if (_cachedPlainText.length > 0) {
     NSMutableDictionary *items = [NSMutableDictionary dictionary];
-    items[kUTIPlainText] = _cachedPlainText;
+    items[kUTIPlainText] = self.config.copyLinksAsMarkdown ? _cachedLinkedPlainText : _cachedPlainText;
     if (_cachedMarkdown.length > 0) {
       items[kUTIMarkdown] = _cachedMarkdown;
     }
@@ -610,6 +634,22 @@ static CGFloat ENRMFirstContentBaseline(RCTUIView *view, StyleConfig *config)
                      return [UIMenu menuWithTitle:@"" children:@[ copyPlainText, copyMarkdown ]];
                    }];
 }
+- (UITargetedPreview *)blockPreview
+{
+  if (self.window == nil)
+    return nil;
+  UIPreviewParameters *parameters = [[UIPreviewParameters alloc] init];
+  parameters.backgroundColor = [UIColor systemBackgroundColor];
+  for (UIView *view = self; view; view = view.superview) {
+    UIColor *color = view.backgroundColor;
+    if (color && CGColorGetAlpha(color.CGColor) > 0) {
+      parameters.backgroundColor = color;
+      break;
+    }
+  }
+  return [[UITargetedPreview alloc] initWithView:self parameters:parameters];
+}
+
 - (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)interaction
     previewForHighlightingMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
 {

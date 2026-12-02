@@ -4,6 +4,7 @@
 #import "ENRMCodeBlockContainerView.h"
 #import "ENRMContainerNodeView.h"
 #import "ENRMNestedSegmentViewRegistry.h"
+#import "ENRMSpoilerOverlayView.h"
 #import "EditMenuUtils.h"
 #import "ParagraphStyleUtils.h"
 #import "StyleConfig.h"
@@ -49,6 +50,12 @@ typedef void (^ENRMBlockquoteLinkBlock)(NSString *url);
 // Laid-out height of this quote at the given outer width (the width the parent
 // lays it out at, before this view's own inset).
 - (CGFloat)measureHeight:(CGFloat)maxWidth;
+
+// Whether a tap at `point` (in this view's coordinates) lands on something the quote
+// handles itself, at any depth: a hidden spoiler, a link, an image when
+// `includeImages` is set, or text when `includeTextPress` is set. The root keeps
+// these taps from a parent press handler, as it does for top-level text.
+- (BOOL)handlesTapAtPoint:(CGPoint)point includeImages:(BOOL)includeImages includeTextPress:(BOOL)includeTextPress;
 
 // View-free height for the shadow-node measurement pass: the same height an
 // instance's measureHeight: reports for the node, without building a view. It
@@ -101,7 +108,8 @@ typedef void (^ENRMBlockquoteLinkBlock)(NSString *url);
 // depth 0. Set by the parent quote's child registry.
 @property (nonatomic, assign) BOOL nested;
 @property (nonatomic, strong, nullable) ENRMListSegment *listContext;
-@property (nonatomic, copy, nullable) RCTUIView *_Nullable (^createLeafView)(ENRMRenderedSegment *segment);
+@property (nonatomic, copy, nullable) RCTUIView *_Nullable (^createLeafView)
+    (ENRMRenderedSegment *segment, CGFloat width);
 @property (nonatomic, copy, nullable) BOOL (^updateLeafView)(RCTUIView *view, ENRMRenderedSegment *segment);
 @property (nonatomic, copy, nullable) BOOL (^onTaskListItemPress)(NSInteger index, BOOL checked, NSString *text);
 
@@ -128,6 +136,8 @@ typedef void (^ENRMBlockquoteLinkBlock)(NSString *url);
 // the host at creation and pushed to this quote's children, recursing into
 // nested quotes, so they are labelled the same way top-level segments are.
 @property (nonatomic, strong, nullable) ENRMAccessibilityLabels *accessibilityLabels;
+
+@property (nonatomic, assign) ENRMSpoilerOverlay spoilerOverlay;
 
 @property (nonatomic, assign) ENRMWritingDirectionMode writingDirectionMode;
 @property (nonatomic, assign) NSWritingDirection resolvedLayoutDirection;

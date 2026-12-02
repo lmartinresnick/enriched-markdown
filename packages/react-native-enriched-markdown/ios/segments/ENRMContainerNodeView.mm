@@ -196,6 +196,15 @@ NSArray<RCTUIView *> *ENRMDescendantSegmentViews(NSArray<RCTUIView *> *segments)
   return 0;
 }
 
+- (CGFloat)preparedContentWidth
+{
+  CGFloat outerWidth = self.bounds.size.width > 0 ? self.bounds.size.width : _preparedOuterWidth;
+  if (outerWidth <= 0) {
+    return 0;
+  }
+  return MAX(outerWidth - _contentInsets.left - _contentInsets.right, 0);
+}
+
 // Mirrors the root's computeSegmentLayoutForWidth: (text via measureSize:,
 // block kinds via measureHeight: plus their config margins), but confined to the
 // inner content rect defined by contentInsets so a subclass can pad its children.
@@ -249,26 +258,6 @@ NSArray<RCTUIView *> *ENRMDescendantSegmentViews(NSArray<RCTUIView *> *segments)
   [super layout];
   [self layoutChildrenForOuterWidth:self.bounds.size.width applyFrames:YES];
 }
-#endif
-
-#if !TARGET_OS_OSX
-// Transparent block containers lift on the background they sit on.
-- (UITargetedPreview *)blockPreview
-{
-  if (self.window == nil)
-    return nil;
-  UIPreviewParameters *parameters = [[UIPreviewParameters alloc] init];
-  parameters.backgroundColor = [UIColor systemBackgroundColor];
-  for (UIView *view = self; view; view = view.superview) {
-    UIColor *color = view.backgroundColor;
-    if (color && CGColorGetAlpha(color.CGColor) > 0) {
-      parameters.backgroundColor = color;
-      break;
-    }
-  }
-  return [[UITargetedPreview alloc] initWithView:self parameters:parameters];
-}
-
 #endif
 
 @end

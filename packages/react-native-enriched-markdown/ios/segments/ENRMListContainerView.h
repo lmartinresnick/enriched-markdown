@@ -23,6 +23,7 @@ NS_ASSUME_NONNULL_BEGIN
                  slotMeasurer:(nullable ENRMBlockSlotMeasurer *)slotMeasurer
                        origin:(CGPoint)origin;
 @property (nonatomic, readonly) BOOL rootList;
+@property (nonatomic, assign) ENRMSpoilerOverlay spoilerOverlay;
 @property (nonatomic, assign) ENRMWritingDirectionMode writingDirectionMode;
 @property (nonatomic, assign) NSWritingDirection resolvedLayoutDirection;
 @property (nonatomic, assign) NSWritingDirection outerDirection;
@@ -37,7 +38,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) void (^onTextPress)(NSInteger index, NSString *text);
 @property (nonatomic, copy, nullable) ENRMCodeBlockCopyBlock onCopyPress;
 @property (nonatomic, copy, nullable) ENRMCodeBlockPressBlock onCodeBlockPress;
-@property (nonatomic, copy, nullable) RCTUIView *_Nullable (^createLeafView)(ENRMRenderedSegment *segment);
+@property (nonatomic, copy, nullable) RCTUIView *_Nullable (^createLeafView)
+    (ENRMRenderedSegment *segment, CGFloat width);
 @property (nonatomic, copy, nullable) BOOL (^updateLeafView)(RCTUIView *view, ENRMRenderedSegment *segment);
 @property (nonatomic, copy, nullable) BOOL (^onTaskListItemPress)(NSInteger index, BOOL checked, NSString *text);
 @end
