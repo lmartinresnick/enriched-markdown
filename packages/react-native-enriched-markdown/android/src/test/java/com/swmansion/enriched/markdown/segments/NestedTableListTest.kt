@@ -1,6 +1,7 @@
 package com.swmansion.enriched.markdown.segments
 
 import android.graphics.Color
+import android.text.Selection
 import android.text.Spannable
 import android.text.Spanned
 import android.text.TextPaint
@@ -9,8 +10,10 @@ import android.text.style.StrikethroughSpan
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.PopupMenu
 import android.widget.TextView
 import com.facebook.react.bridge.ReadableMap
+import com.swmansion.enriched.markdown.EnrichedMarkdown
 import com.swmansion.enriched.markdown.EnrichedMarkdownInternalText
 import com.swmansion.enriched.markdown.accessibility.AccessibilityLabels
 import com.swmansion.enriched.markdown.highlight.TextHighlightCoordinator
@@ -100,6 +103,45 @@ class NestedTableListTest {
     assertEquals(2, repeated.size)
     assertEquals(0, coordinator.blockStart(repeated[0]))
     assertEquals(7, coordinator.blockStart(repeated[1]))
+  }
+
+  @Test
+  fun aSelectionInARepeatedItemCarriesItsOwnBlock() {
+    val context = RuntimeEnvironment.getApplication()
+    val host = EnrichedMarkdown(context)
+    host.setMarkdownStyle(styleMap())
+    host.setContextMenuItems(listOf("Read from here"))
+    var selection: List<Int?>? = null
+    host.onContextMenuItemPressCallback = { _, selectedText, start, end, blockStart ->
+      assertEquals("Repeat", selectedText)
+      selection = listOf(start, end, blockStart)
+    }
+    val node = unorderedList(listItem(paragraph(text("Repeat"))), listItem(paragraph(text("Repeat")), table()))
+    host.applyRenderedSegments(
+      listOf(RenderedSegment.ListBlock(node, 1L)),
+      false,
+      setOf(EnrichedMarkdown.DirtyFlag.RECREATE_SEGMENTS),
+      "- Repeat\n- Repeat",
+    )
+    val list = host.getChildAt(0) as ListContainerView
+    val repeated =
+      list
+        .descendantSegmentViews()
+        .filterIsInstance<EnrichedMarkdownInternalText>()
+        .filter {
+          it.text.toString() == "Repeat"
+        }.toList()
+    assertEquals(2, repeated.size)
+    val second = repeated[1]
+    Selection.setSelection(second.text as Spannable, 0, 6)
+    val action = PopupMenu(context, second).menu.add(0, 2000, 0, "Read from here")
+    val callback = requireNotNull(second.customSelectionActionModeCallback)
+    assertTrue(callback.onActionItemClicked(null, action))
+    assertEquals(listOf(0, 6, 7), selection)
+    host.setContextMenuItems(listOf("Read from here", "Cite"))
+    callback.onActionItemClicked(null, action)
+    assertEquals(listOf(0, 6, 7), selection)
+    host.cleanup()
   }
 
   @Test

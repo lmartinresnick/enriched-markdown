@@ -26,7 +26,7 @@ export interface ContextMenuItem {
   text: string;
   onPress: (event: {
     text: string;
-    selection: { start: number; end: number };
+    selection: { start: number; end: number; blockStart?: number };
   }) => void;
   icon?: string;
   visible?: boolean;

@@ -152,6 +152,7 @@ export interface ContextMenuItemConfig {
  * Event payload fired by the native component when a context menu item is pressed.
  */
 export interface OnContextMenuItemPressEvent {
+  blockStart?: number;
   itemText: string;
   selectedText: string;
   selectionStart: number;

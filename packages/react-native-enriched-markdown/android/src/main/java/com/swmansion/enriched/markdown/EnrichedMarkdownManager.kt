@@ -56,8 +56,8 @@ class EnrichedMarkdownManager :
 
   override fun createViewInstance(reactContext: ThemedReactContext): EnrichedMarkdown {
     val view = EnrichedMarkdown(reactContext)
-    view.onContextMenuItemPressCallback = { itemText, selectedText, selectionStart, selectionEnd ->
-      emitContextMenuItemPress(view, itemText, selectedText, selectionStart, selectionEnd)
+    view.onContextMenuItemPressCallback = { itemText, selectedText, selectionStart, selectionEnd, blockStart ->
+      emitContextMenuItemPress(view, itemText, selectedText, selectionStart, selectionEnd, blockStart)
     }
     view.onSelectionCopyCallback = { text, format, selectionStart, selectionEnd, markdown ->
       emitSelectionCopy(view, text, format, selectionStart, selectionEnd, markdown)

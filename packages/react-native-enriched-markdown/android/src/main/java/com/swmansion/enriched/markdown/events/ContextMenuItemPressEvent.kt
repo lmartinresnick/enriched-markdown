@@ -11,11 +11,13 @@ class ContextMenuItemPressEvent(
   private val selectedText: String,
   private val selectionStart: Int,
   private val selectionEnd: Int,
+  private val blockStart: Int? = null,
 ) : Event<ContextMenuItemPressEvent>(surfaceId, viewId) {
   override fun getEventName(): String = EVENT_NAME
 
   override fun getEventData(): WritableMap =
     Arguments.createMap().apply {
+      putInt("blockStart", blockStart ?: -1)
       putString("itemText", itemText)
       putString("selectedText", selectedText)
       putInt("selectionStart", selectionStart)

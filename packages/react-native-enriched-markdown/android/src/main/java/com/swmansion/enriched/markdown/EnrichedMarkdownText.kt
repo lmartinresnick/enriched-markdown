@@ -117,7 +117,9 @@ class EnrichedMarkdownText
     var stateWrapper: StateWrapper? = null
 
     private var contextMenuItemTexts: List<String> = emptyList()
-    var onContextMenuItemPressCallback: ((itemText: String, selectedText: String, selectionStart: Int, selectionEnd: Int) -> Unit)? = null
+    var onContextMenuItemPressCallback: (
+      (itemText: String, selectedText: String, selectionStart: Int, selectionEnd: Int, blockStart: Int?) -> Unit
+    )? = null
 
     var markdownStyle: StyleConfig? = null
       private set
@@ -224,7 +226,7 @@ class EnrichedMarkdownText
           getCustomItemTexts = { contextMenuItemTexts },
           getSelectionMenuConfig = { selectionMenuConfig },
           onCustomItemPress = { itemText, selectedText, start, end ->
-            onContextMenuItemPressCallback?.invoke(itemText, selectedText, start, end)
+            onContextMenuItemPressCallback?.invoke(itemText, selectedText, start, end, highlightCoordinator.blockStart(this))
           },
           onSelectionCopy = { text, format, start, end, markdown ->
             onSelectionCopyCallback?.invoke(text, format, start, end, markdown)

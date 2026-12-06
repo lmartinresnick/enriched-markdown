@@ -128,6 +128,7 @@ fun emitContextMenuItemPress(
   selectedText: String,
   selectionStart: Int,
   selectionEnd: Int,
+  blockStart: Int? = null,
 ) {
   val context = view.context as com.facebook.react.bridge.ReactContext
   val surfaceId = UIManagerHelper.getSurfaceId(context)
@@ -140,6 +141,7 @@ fun emitContextMenuItemPress(
       selectedText,
       selectionStart,
       selectionEnd,
+      blockStart,
     ),
   )
 }

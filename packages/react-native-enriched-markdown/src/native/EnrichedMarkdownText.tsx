@@ -448,12 +448,21 @@ export const EnrichedMarkdownText = ({
 
   const handleContextMenuItemPress = useCallback(
     (e: NativeSyntheticEvent<OnContextMenuItemPressEvent>) => {
-      const { itemText, selectedText, selectionStart, selectionEnd } =
-        e.nativeEvent;
+      const {
+        blockStart,
+        itemText,
+        selectedText,
+        selectionStart,
+        selectionEnd,
+      } = e.nativeEvent;
       const callback = contextMenuCallbacksRef.current.get(itemText);
       callback?.({
         text: selectedText,
-        selection: { start: selectionStart, end: selectionEnd },
+        selection: {
+          start: selectionStart,
+          end: selectionEnd,
+          ...(blockStart === undefined ? {} : { blockStart }),
+        },
       });
     },
     []

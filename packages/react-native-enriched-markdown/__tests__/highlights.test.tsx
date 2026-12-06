@@ -170,3 +170,28 @@ it('preserves the tapped native block identity in the public text event', () => 
   act(() => view().props.onTextPress({ nativeEvent: event }));
   expect(onTextPress).toHaveBeenCalledWith(event);
 });
+
+it('forwards the selected native block identity to its menu callback', () => {
+  const onPress = jest.fn();
+  const { view } = renderNative(
+    <EnrichedMarkdownText
+      markdown="- Repeat\n- Repeat"
+      contextMenuItems={[{ text: 'Read from here', onPress }]}
+    />
+  );
+  act(() =>
+    view().props.onContextMenuItemPress({
+      nativeEvent: {
+        itemText: 'Read from here',
+        selectedText: 'Repeat',
+        selectionStart: 0,
+        selectionEnd: 6,
+        blockStart: 7,
+      },
+    })
+  );
+  expect(onPress).toHaveBeenCalledWith({
+    text: 'Repeat',
+    selection: { start: 0, end: 6, blockStart: 7 },
+  });
+});

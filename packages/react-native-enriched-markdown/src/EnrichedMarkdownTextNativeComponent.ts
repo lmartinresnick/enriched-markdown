@@ -381,6 +381,7 @@ export interface SelectionMenuConfig {
 }
 
 export interface OnContextMenuItemPressEvent {
+  blockStart: CodegenTypes.Int32;
   itemText: string;
   selectedText: string;
   selectionStart: CodegenTypes.Int32;

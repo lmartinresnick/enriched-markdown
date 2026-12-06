@@ -297,7 +297,9 @@ class EnrichedMarkdown(
       }
     }
   private var contextMenuItemTexts: List<String> = emptyList()
-  var onContextMenuItemPressCallback: ((itemText: String, selectedText: String, selectionStart: Int, selectionEnd: Int) -> Unit)? = null
+  var onContextMenuItemPressCallback: (
+    (itemText: String, selectedText: String, selectionStart: Int, selectionEnd: Int, blockStart: Int?) -> Unit
+  )? = null
   var onSelectionCopyCallback: OnSelectionCopy? = null
   var copiesLinksAsMarkdown: Boolean
     get() = dynamicProps.copiesLinksAsMarkdown
@@ -679,7 +681,7 @@ class EnrichedMarkdown(
   fun setContextMenuItems(items: List<String>) {
     contextMenuItemTexts = items
     descendantSegmentViews().filterIsInstance<EnrichedMarkdownInternalText>().forEach {
-      it.setContextMenuItems(items, ::forwardContextMenuItemPress)
+      configureContextMenu(it)
     }
   }
 
@@ -716,13 +718,19 @@ class EnrichedMarkdown(
     }
   }
 
+  private fun configureContextMenu(view: EnrichedMarkdownInternalText) {
+    view.setContextMenuItems(contextMenuItemTexts) { itemText, selectedText, start, end ->
+      onContextMenuItemPressCallback?.invoke(itemText, selectedText, start, end, highlightCoordinator.blockStart(view))
+    }
+  }
+
   private fun forwardContextMenuItemPress(
     itemText: String,
     selectedText: String,
     selectionStart: Int,
     selectionEnd: Int,
   ) {
-    onContextMenuItemPressCallback?.invoke(itemText, selectedText, selectionStart, selectionEnd)
+    onContextMenuItemPressCallback?.invoke(itemText, selectedText, selectionStart, selectionEnd, null)
   }
 
   private fun forwardSelectionCopy(
@@ -1029,7 +1037,7 @@ class EnrichedMarkdown(
         view.selectionMenuConfig = selectionMenuConfig
         view.accessibilityLabels = accessibilityLabels
         view.applySelectionColors(selectionColor, selectionHandleColor)
-        view.setContextMenuItems(contextMenuItemTexts, ::forwardContextMenuItemPress)
+        configureContextMenu(view)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
           view.breakStrategy = BreakStrategyUtils.resolveBreakStrategy(textBreakStrategy)
         }
@@ -1102,6 +1110,7 @@ class EnrichedMarkdown(
         is RenderedSegment.Text -> {
           SegmentViewCreators.createTextView(segment, config).apply {
             enableTaskListItemToggle = this@EnrichedMarkdown.enableTaskListItemToggle
+            configureContextMenu(this)
           }
         }
 

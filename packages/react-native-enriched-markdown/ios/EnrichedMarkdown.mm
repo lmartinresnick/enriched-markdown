@@ -116,7 +116,8 @@ static const uint64_t kENRMUnknownSignature = UINT64_MAX;
 - (void)emitContextMenuItemPress:(NSString *)itemText
                     selectedText:(NSString *)selectedText
                   selectionStart:(NSUInteger)selectionStart
-                    selectionEnd:(NSUInteger)selectionEnd;
+                    selectionEnd:(NSUInteger)selectionEnd
+                          source:(ENRMPlatformTextView *)source;
 - (ENRMSelectionCopyHandler)selectionCopyHandler;
 @end
 
@@ -1577,7 +1578,8 @@ static CGSize ENRMRoundedContentSize(CGSize contentSize, CGFloat width)
           [strongSelf emitContextMenuItemPress:itemText
                                   selectedText:selectedText
                                 selectionStart:selectionStart
-                                  selectionEnd:selectionEnd];
+                                  selectionEnd:selectionEnd
+                                        source:textView];
         });
     return buildEditMenuForSelection(textView.textStorage, textView.selectedRange, segmentMarkdown, strongSelf->_config,
                                      @[ baseMenu ], customItems, strongSelf->_selectionMenuConfig,
@@ -2654,10 +2656,14 @@ Class<RCTComponentViewProtocol> EnrichedMarkdownCls(void)
                     selectedText:(NSString *)selectedText
                   selectionStart:(NSUInteger)selectionStart
                     selectionEnd:(NSUInteger)selectionEnd
+                          source:(ENRMPlatformTextView *)source
 {
   auto emitter = std::static_pointer_cast<EnrichedMarkdownEventEmitter const>(_eventEmitter);
   if (emitter)
     emitter->onContextMenuItemPress({
+        .blockStart = ([_highlightCoordinator blockStartForView:source] == NSNotFound
+                           ? -1
+                           : (int)[_highlightCoordinator blockStartForView:source]),
         .itemText = std::string(itemText.UTF8String),
         .selectedText = std::string(selectedText.UTF8String),
         .selectionStart = (int)selectionStart,
@@ -2757,7 +2763,8 @@ Class<RCTComponentViewProtocol> EnrichedMarkdownCls(void)
           [strongSelf emitContextMenuItemPress:itemText
                                   selectedText:selectedText
                                 selectionStart:selectionStart
-                                  selectionEnd:selectionEnd];
+                                  selectionEnd:selectionEnd
+                                        source:textView];
       };
   NSMutableArray<UIAction *> *customActions =
       ENRMBuildContextMenuActions(_contextMenuItemTexts, _contextMenuItemIcons, textView, range, handler);
