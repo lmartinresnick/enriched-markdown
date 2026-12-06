@@ -1,5 +1,6 @@
 // Import, over hand-built ASTs and markdown strings.
 #include "InputInternal.hpp"
+#include "MD4CParser.hpp"
 #include "Utf16.hpp"
 #include "doctest/doctest.h"
 #include <memory>
@@ -479,4 +480,18 @@ TEST_CASE("normalizeListMetadata: depths clamp to one below the adjacent item, o
   CHECK(blocks[0].ordinal == 1);
   CHECK(blocks[1].ordinal == 2);
   CHECK(blocks[3].ordinal == 1);
+}
+
+TEST_CASE("task marker offsets follow surviving AST items and parser flags") {
+  const std::string markdown = "- [ ]\n  <video src=\"v\"></video>\n\n- [ ] actual\n";
+  Markdown::MD4CParser parser;
+  std::vector<size_t> offsets;
+  parser.parse(markdown, {}, true, &offsets);
+  CHECK(offsets == std::vector<size_t>{markdown.find("[ ] actual") + 1});
+  Markdown::Md4cFlags flags;
+  flags.preserveBlankLines = true;
+  parser.parse(markdown, flags, true, &offsets);
+  CHECK(offsets == std::vector<size_t>{markdown.find("[ ]") + 1, markdown.find("[ ] actual") + 1});
+  parser.parse(markdown, flags, false, &offsets);
+  CHECK(offsets.empty());
 }

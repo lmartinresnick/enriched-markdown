@@ -134,7 +134,7 @@ public:
   // The last three bytes scanned, newest first; 0 before any.
   unsigned char pathTail[3] = {0, 0, 0};
   const char *inputText = nullptr;
-  std::vector<size_t> *taskMarkerOffsets = nullptr;
+  std::unordered_map<const MarkdownASTNode *, size_t> *taskMarkerOffsets = nullptr;
   bool inHtmlBlock = false;
   std::string htmlBlockContent;
 
@@ -326,7 +326,7 @@ public:
           auto *li = static_cast<ENRMRKD_BLOCK_LI_DETAIL *>(detail);
           if (li->is_task) {
             if (impl->taskMarkerOffsets)
-              impl->taskMarkerOffsets->push_back(li->task_mark_offset);
+              (*impl->taskMarkerOffsets)[node.get()] = li->task_mark_offset;
             node->setAttribute(ATTR_IS_TASK, "true");
             node->setAttribute(ATTR_TASK_CHECKED, (li->task_mark == 'x' || li->task_mark == 'X') ? "true" : "false");
           }
@@ -979,6 +979,16 @@ void promoteVideosFromListItems(MarkdownASTNode &node) {
   }
 }
 
+void collectTaskMarkerOffsets(const MarkdownASTNode &node,
+                              const std::unordered_map<const MarkdownASTNode *, size_t> &offsets,
+                              std::vector<size_t> &result) {
+  auto offset = offsets.find(&node);
+  if (node.type == NodeType::ListItem && offset != offsets.end())
+    result.push_back(offset->second);
+  for (const auto &child : node.children)
+    collectTaskMarkerOffsets(*child, offsets, result);
+}
+
 } // anonymous namespace
 
 MD4CParser::MD4CParser() : impl_(std::make_unique<Impl>()) {}
@@ -1004,7 +1014,8 @@ std::shared_ptr<MarkdownASTNode> MD4CParser::parse(const std::string &markdown, 
   }
 
   impl_->reset(estimatedDepth);
-  impl_->taskMarkerOffsets = taskMarkerOffsets;
+  std::unordered_map<const MarkdownASTNode *, size_t> taskOffsetsByNode;
+  impl_->taskMarkerOffsets = taskMarkerOffsets ? &taskOffsetsByNode : nullptr;
   impl_->inputText = markdown.c_str();
   impl_->trackWindowsPaths = md4cFlags.preserveWindowsPaths;
 
@@ -1071,6 +1082,8 @@ std::shared_ptr<MarkdownASTNode> MD4CParser::parse(const std::string &markdown, 
     promoteDisplayMathFromParagraphs(*impl_->root);
     wrapListItemInlineRuns(*impl_->root);
     promoteVideosFromListItems(*impl_->root);
+    if (taskMarkerOffsets)
+      collectTaskMarkerOffsets(*impl_->root, taskOffsetsByNode, *taskMarkerOffsets);
   }
 
   return impl_->root ? impl_->root : std::make_shared<MarkdownASTNode>(NodeType::Document);
