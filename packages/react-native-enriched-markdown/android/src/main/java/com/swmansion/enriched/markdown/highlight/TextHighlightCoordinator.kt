@@ -106,6 +106,8 @@ class TextHighlightCoordinator(
     return changed
   }
 
+  fun blockStart(view: View): Int? = renderedBlocks.getOrNull(blockViews.indexOfFirst { it === view })?.start
+
   private fun localHighlights(blockIndex: Int): List<TextHighlight> {
     val block = renderedBlocks[blockIndex]
     return highlights.mapNotNull { it.inBlock(block.start, block.end) }

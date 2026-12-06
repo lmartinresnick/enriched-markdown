@@ -25,6 +25,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) void (^onLinkLongPress)(NSString *url);
 @property (nonatomic, copy, nullable) void (^onImagePress)(NSString *url, NSString *altText);
 @property (nonatomic, copy, nullable) void (^onTextPress)(NSInteger index, NSString *text);
+@property (nonatomic, copy, nullable) void (^onTextPressWithSource)
+    (ENRMPlatformTextView *source, NSInteger index, NSString *text);
 @property (nonatomic, copy, nullable) ENRMCodeBlockCopyBlock onCopyPress;
 @property (nonatomic, copy, nullable) ENRMCodeBlockPressBlock onCodeBlockPress;
 @property (nonatomic, copy, nullable) RCTUIView *_Nullable (^createLeafView)

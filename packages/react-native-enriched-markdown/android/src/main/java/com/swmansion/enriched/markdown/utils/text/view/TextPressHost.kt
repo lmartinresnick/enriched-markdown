@@ -1,5 +1,7 @@
 package com.swmansion.enriched.markdown.utils.text.view
 
+import android.widget.TextView
+
 /**
  * Implemented by the React-tagged host views (EnrichedMarkdownText and the GFM
  * EnrichedMarkdown container) so [LinkLongPressMovementMethod] can gate and
@@ -11,5 +13,6 @@ interface TextPressHost {
   fun emitOnTextPress(
     index: Int,
     text: String,
+    source: TextView,
   )
 }

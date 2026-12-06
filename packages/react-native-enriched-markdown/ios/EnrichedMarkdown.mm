@@ -668,10 +668,10 @@ static const uint64_t kENRMUnknownSignature = UINT64_MAX;
     if (strongSelf && strongSelf->_enableImagePress && url)
       [strongSelf emitImagePress:url altText:altText];
   };
-  view.onTextPress = ^(NSInteger index, NSString *text) {
+  view.onTextPressWithSource = ^(ENRMPlatformTextView *source, NSInteger index, NSString *text) {
     EnrichedMarkdown *strongSelf = weakSelf;
     if (strongSelf && strongSelf->_enableTextPress)
-      [strongSelf emitTextPress:index text:text];
+      [strongSelf emitTextPress:index text:text source:source];
   };
 
   view.onTaskListItemPress = ^BOOL(NSInteger index, BOOL checked, NSString *text) {
@@ -679,7 +679,8 @@ static const uint64_t kENRMUnknownSignature = UINT64_MAX;
     if (!host || !host->_enableTaskListItemToggle || host->_taskListMarkdown == nil ||
         ![host->_cachedMarkdown hasPrefix:host->_taskListMarkdown])
       return NO;
-    host->_cachedMarkdown = toggleTaskListItemAtIndex(host->_cachedMarkdown, index, checked);
+    host->_cachedMarkdown =
+        toggleTaskListItemAtIndexWithFlags(host->_cachedMarkdown, index, checked, host->_md4cFlags, host->_isGFM);
     host->_taskListMarkdown = host->_cachedMarkdown;
     [host->_renderCoordinator invalidate];
     [host renderMarkdownContent:host->_cachedMarkdown];
@@ -2586,11 +2587,14 @@ Class<RCTComponentViewProtocol> EnrichedMarkdownCls(void)
     emitter->onLinkPress({.url = std::string(url.UTF8String)});
 }
 
-- (void)emitTextPress:(NSInteger)index text:(NSString *)text
+- (void)emitTextPress:(NSInteger)index text:(NSString *)text source:(ENRMPlatformTextView *)source
 {
   auto emitter = std::static_pointer_cast<EnrichedMarkdownEventEmitter const>(_eventEmitter);
-  if (emitter)
-    emitter->onTextPress({.index = (int)index, .text = std::string(text.UTF8String ?: "")});
+  if (emitter) {
+    NSUInteger start = [_highlightCoordinator blockStartForView:source];
+    int blockStart = start == NSNotFound ? -1 : (int)start;
+    emitter->onTextPress({.blockStart = blockStart, .index = (int)index, .text = std::string(text.UTF8String ?: "")});
+  }
 }
 
 - (void)emitImagePress:(NSString *)url altText:(NSString *)altText
@@ -2728,7 +2732,7 @@ Class<RCTComponentViewProtocol> EnrichedMarkdownCls(void)
     NSUInteger index = textPressIndexAtTapLocation(textView, recognizer);
     if (index != NSNotFound) {
       NSString *text = ENRMStringByExpandingLinkPillsAtIndex(ENRMGetAttributedText(textView), &index);
-      [self emitTextPress:index text:text];
+      [self emitTextPress:index text:text source:textView];
     }
   }
 }

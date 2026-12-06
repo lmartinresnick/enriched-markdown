@@ -120,6 +120,8 @@ typedef void (^ENRMBlockquoteLinkBlock)(NSString *url);
 @property (nonatomic, copy, nullable) void (^onImagePress)(NSString *url, NSString *altText);
 // Plain-text taps on the quote's prose, bridged up to the JS onTextPress event.
 @property (nonatomic, copy, nullable) void (^onTextPress)(NSInteger index, NSString *text);
+@property (nonatomic, copy, nullable) void (^onTextPressWithSource)
+    (ENRMPlatformTextView *source, NSInteger index, NSString *text);
 
 @property (nonatomic, copy, nullable) ENRMCodeBlockCopyBlock onCopyPress;
 /// Handed to every text view in this quote, nested quotes included, for the Copy key command.

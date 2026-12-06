@@ -118,4 +118,18 @@ static ENRMTextHighlight *ENRMHighlight(NSUInteger start, NSUInteger end)
   XCTAssertEqualWithAccuracy(movedY, 50, 1);
 }
 
+- (void)testDuplicateTextUsesTheExactBlockView
+{
+  UIView *host = [UIView new];
+  ENRMHighlightCoordinator *coordinator = [[ENRMHighlightCoordinator alloc] initWithHost:host];
+  UITextView *first = ENRMHighlightTextView(@"Repeat", CGRectMake(0, 0, 300, 40));
+  UITextView *second = ENRMHighlightTextView(@"Repeat", CGRectMake(0, 40, 300, 40));
+  [coordinator setBlockViews:@[ first, second ]];
+  XCTAssertEqual([coordinator blockStartForView:first], 0u);
+  XCTAssertEqual([coordinator blockStartForView:second], 7u);
+  [coordinator setBlockViews:@[ second ]];
+  XCTAssertEqual([coordinator blockStartForView:first], NSNotFound);
+  XCTAssertEqual([coordinator blockStartForView:second], 0u);
+}
+
 @end

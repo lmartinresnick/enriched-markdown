@@ -159,7 +159,7 @@ class LinkLongPressMovementMethod : ArrowKeyMovementMethod() {
         }
 
         if (tappedTextOffset != null && nearestCharOffset(widget, event) != null) {
-          textPressHost(widget)?.emitOnTextPress(tappedTextOffset, buffer.toString())
+          textPressHost(widget)?.emitOnTextPress(tappedTextOffset, buffer.toString(), widget)
           return true
         }
       }

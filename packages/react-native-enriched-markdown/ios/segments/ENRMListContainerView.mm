@@ -498,11 +498,14 @@ static CGFloat ENRMFirstContentBaseline(RCTUIView *view, StyleConfig *config)
     self.onImagePress(image[@"url"], image[@"altText"]);
     return;
   }
-  if (!hadSelection && self.onTextPress) {
+  if (!hadSelection && (self.onTextPressWithSource || self.onTextPress)) {
     NSUInteger index = textPressIndexAtTapLocation(textView, tap);
     if (index != NSNotFound) {
       NSString *text = ENRMStringByExpandingLinkPillsAtIndex(ENRMGetAttributedText(textView), &index);
-      self.onTextPress(index, text);
+      if (self.onTextPressWithSource)
+        self.onTextPressWithSource(textView, index, text);
+      else
+        self.onTextPress(index, text);
     }
   }
 }

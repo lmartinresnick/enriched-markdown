@@ -294,6 +294,8 @@ export interface ImagePressEvent {
 }
 
 export interface TextPressEvent {
+  /** UTF-16 start in the latest rendered-text event; -1 when unavailable. Older native clients may omit it. */
+  blockStart: CodegenTypes.Int32;
   index: CodegenTypes.Int32;
   text: string;
 }

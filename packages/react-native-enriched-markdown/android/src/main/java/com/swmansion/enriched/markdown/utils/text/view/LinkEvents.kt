@@ -32,11 +32,12 @@ fun View.emitImagePressEvent(
 fun View.emitTextPressEvent(
   index: Int,
   text: String,
+  blockStart: Int? = null,
 ) {
   val reactContext = context as? ReactContext ?: return
   val surfaceId = UIManagerHelper.getSurfaceId(reactContext)
   val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(reactContext, id)
-  dispatcher?.dispatchEvent(TextPressEvent(surfaceId, id, index, text))
+  dispatcher?.dispatchEvent(TextPressEvent(surfaceId, id, index, text, blockStart))
 }
 
 fun View.emitStreamingEndEvent() {

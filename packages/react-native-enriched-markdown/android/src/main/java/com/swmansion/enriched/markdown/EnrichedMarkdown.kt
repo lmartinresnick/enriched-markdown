@@ -11,6 +11,7 @@ import android.util.Log
 import android.view.Choreographer
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.core.view.children
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ReadableMap
@@ -632,8 +633,9 @@ class EnrichedMarkdown(
   override fun emitOnTextPress(
     index: Int,
     text: String,
+    source: TextView,
   ) {
-    emitTextPressEvent(index, text)
+    emitTextPressEvent(index, text, highlightCoordinator.blockStart(source))
   }
 
   fun setEnableTextPress(enabled: Boolean) {

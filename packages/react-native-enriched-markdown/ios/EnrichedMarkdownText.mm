@@ -1274,8 +1274,11 @@ Class<RCTComponentViewProtocol> EnrichedMarkdownTextCls(void)
 - (void)emitTextPress:(NSInteger)index text:(NSString *)text
 {
   auto emitter = std::static_pointer_cast<EnrichedMarkdownTextEventEmitter const>(_eventEmitter);
-  if (emitter)
-    emitter->onTextPress({.index = (int)index, .text = std::string(text.UTF8String ?: "")});
+  if (emitter) {
+    NSUInteger start = [_highlightCoordinator blockStartForView:_textView];
+    int blockStart = start == NSNotFound ? -1 : (int)start;
+    emitter->onTextPress({.blockStart = blockStart, .index = (int)index, .text = std::string(text.UTF8String ?: "")});
+  }
 }
 
 - (void)emitImagePress:(NSString *)url altText:(NSString *)altText

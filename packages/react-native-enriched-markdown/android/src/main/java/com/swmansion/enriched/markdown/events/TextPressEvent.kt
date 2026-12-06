@@ -9,6 +9,7 @@ class TextPressEvent(
   viewId: Int,
   private val index: Int,
   private val text: String,
+  private val blockStart: Int? = null,
 ) : Event<TextPressEvent>(surfaceId, viewId) {
   override fun getEventName(): String = EVENT_NAME
 
@@ -16,6 +17,7 @@ class TextPressEvent(
     val eventData: WritableMap = Arguments.createMap()
     eventData.putInt("index", index)
     eventData.putString("text", text)
+    eventData.putInt("blockStart", blockStart ?: -1)
     return eventData
   }
 

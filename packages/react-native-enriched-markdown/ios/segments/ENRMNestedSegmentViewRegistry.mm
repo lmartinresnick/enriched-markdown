@@ -27,6 +27,7 @@ void ENRMConfigureNestedHost(id<ENRMNestedSegmentHost> child, id<ENRMNestedSegme
   child.onLinkLongPress = parent.onLinkLongPress;
   child.onImagePress = parent.onImagePress;
   child.onTextPress = parent.onTextPress;
+  child.onTextPressWithSource = parent.onTextPressWithSource;
   child.onCopyPress = parent.onCopyPress;
   child.onCodeBlockPress = parent.onCodeBlockPress;
   child.onTaskListItemPress = parent.onTaskListItemPress;

@@ -4,6 +4,7 @@
 #import "../../ios/utils/ENRMAccessibilityLabels.h"
 #import "../../ios/utils/ENRMAsyncRenderCoordinator.h"
 #import "../../ios/utils/ENRMFeatureFlags.h"
+#import "../../ios/utils/ENRMHighlightCoordinator.h"
 #if ENRICHED_MARKDOWN_MATH
 #import "../../ios/segments/ENRMMathContainerView.h"
 #endif
@@ -72,14 +73,16 @@ static void ENRMCollectBitmapOwners(UIView *view, NSMutableArray<UIView *> *resu
 - (void)renderMarkdownContent:(NSString *)markdown;
 - (void)emitTaskListItemPress:(NSInteger)index checked:(BOOL)checked text:(NSString *)text;
 - (void)textTapped:(UITapGestureRecognizer *)tap;
-- (void)emitTextPress:(NSInteger)index text:(NSString *)text;
+- (void)emitTextPress:(NSInteger)index text:(NSString *)text source:(ENRMPlatformTextView *)source;
 - (void)emitLinkPress:(NSString *)url;
 - (void)emitStreamingEndIfPending;
+- (void)updateHighlightBlocks;
 @end
 
 @interface ENRMTaskEventsDocument : EnrichedMarkdown
 @property (nonatomic, strong) NSMutableArray<NSNumber *> *taskStates;
 @property (nonatomic) NSUInteger textPressCount;
+@property (nonatomic, copy) NSDictionary *lastTextPress;
 @property (nonatomic) NSUInteger linkPressCount;
 @property (nonatomic, copy) void (^onRenderApplied)(void);
 @end
@@ -90,9 +93,12 @@ static void ENRMCollectBitmapOwners(UIView *view, NSMutableArray<UIView *> *resu
   if (self.onRenderApplied)
     self.onRenderApplied();
 }
-- (void)emitTextPress:(NSInteger)index text:(NSString *)text
+- (void)emitTextPress:(NSInteger)index text:(NSString *)text source:(ENRMPlatformTextView *)source
 {
   self.textPressCount++;
+  ENRMHighlightCoordinator *coordinator = [self valueForKey:@"highlightCoordinator"];
+  self.lastTextPress =
+      @{@"text" : text, @"index" : @(index), @"blockStart" : @([coordinator blockStartForView:source])};
 }
 - (void)emitLinkPress:(NSString *)url
 {
@@ -861,6 +867,36 @@ static ENRMListReviewTap *ENRMListReviewTapAtCharacter(UITextView *text, NSUInte
   } @finally {
     pasteboard.items = originalItems;
   }
+}
+
+- (void)testRepeatedListTextTapKeepsItsNativeBlockIdentity
+{
+  ENRMTaskEventsDocument *document = [[ENRMTaskEventsDocument alloc] initWithFrame:CGRectMake(0, 0, 320, 500)];
+  document.config = [StyleConfig new];
+  [document setValue:@YES forKey:@"enableTextPress"];
+  [document renderMarkdownSynchronously:@"- Repeat\n- Repeat\n\n  | Header |\n  | --- |\n  | Cell |\n"];
+  [document updateHighlightBlocks];
+  [document setNeedsLayout];
+  [document layoutIfNeeded];
+  NSMutableArray<UITextView *> *textViews = [NSMutableArray array];
+  ENRMCollectViews(document, [UITextView class], textViews);
+  NSMutableArray<UITextView *> *repeated = [NSMutableArray array];
+  for (UITextView *text in textViews)
+    if ([text.text isEqualToString:@"Repeat"])
+      [repeated addObject:text];
+  XCTAssertEqual(repeated.count, 2u);
+  if (repeated.count != 2)
+    return;
+  ENRMHighlightCoordinator *coordinator = [document valueForKey:@"highlightCoordinator"];
+  NSUInteger secondStart = [coordinator blockStartForView:repeated[1]];
+  XCTAssertNotEqual(secondStart, NSNotFound);
+  XCTAssertGreaterThan(secondStart, 0u);
+  NSMutableArray<ENRMListContainerView *> *lists = [NSMutableArray array];
+  ENRMCollectViews(document, [ENRMListContainerView class], lists);
+  [lists.firstObject textTapped:ENRMListReviewTapAtCharacter(repeated[1], 1)];
+  XCTAssertEqual(document.textPressCount, 1u);
+  XCTAssertEqualObjects(document.lastTextPress[@"blockStart"], @(secondStart));
+  XCTAssertEqualObjects(document.lastTextPress[@"text"], @"Repeat");
 }
 
 @end

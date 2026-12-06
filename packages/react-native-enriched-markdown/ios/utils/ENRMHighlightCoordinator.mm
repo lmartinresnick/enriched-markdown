@@ -144,6 +144,14 @@ static ENRMTextHighlight *_Nullable ENRMHighlightInBlock(ENRMTextHighlight *high
   return changed;
 }
 
+- (NSUInteger)blockStartForView:(RCTUIView *)view
+{
+  if (!view)
+    return NSNotFound;
+  NSUInteger index = [_blockViews indexOfObjectIdenticalTo:view];
+  return index == NSNotFound ? NSNotFound : _blockRanges[index].location;
+}
+
 - (void)setHighlights:(NSArray<ENRMTextHighlight *> *)highlights
 {
   if ([_highlights isEqualToArray:highlights]) {

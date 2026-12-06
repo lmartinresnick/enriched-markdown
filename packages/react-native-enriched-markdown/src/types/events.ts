@@ -12,6 +12,8 @@ export interface ImagePressEvent {
 }
 
 export interface TextPressEvent {
+  /** UTF-16 start in the latest rendered-text event; -1 when unavailable. Older native clients may omit it. */
+  blockStart?: number;
   /** UTF-16 index of the tapped character within `text`. */
   index: number;
   /** The rendered text of the tapped block. */

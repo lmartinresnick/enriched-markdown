@@ -13,6 +13,7 @@ import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
 import android.view.View.MeasureSpec
+import android.widget.TextView
 import androidx.annotation.VisibleForTesting
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.uimanager.BackgroundStyleApplicator
@@ -741,8 +742,9 @@ class EnrichedMarkdownText
     override fun emitOnTextPress(
       index: Int,
       text: String,
+      source: TextView,
     ) {
-      emitTextPressEvent(index, text)
+      emitTextPressEvent(index, text, highlightCoordinator.blockStart(source))
     }
 
     fun setEnableTextPress(enabled: Boolean) {

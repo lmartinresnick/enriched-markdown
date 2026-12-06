@@ -48,6 +48,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// whether the rendered text or its blocks changed.
 - (BOOL)setBlockViews:(NSArray<RCTUIView *> *)blockViews;
 
+/// Start of this exact view in renderedText, or NSNotFound.
+- (NSUInteger)blockStartForView:(RCTUIView *)view;
+
 @property (nonatomic, readonly, copy) NSString *renderedText;
 @property (nonatomic, readonly, copy) NSArray<ENRMRenderedTextBlock *> *renderedBlocks;
 

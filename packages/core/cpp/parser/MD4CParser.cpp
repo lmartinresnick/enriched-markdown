@@ -134,6 +134,7 @@ public:
   // The last three bytes scanned, newest first; 0 before any.
   unsigned char pathTail[3] = {0, 0, 0};
   const char *inputText = nullptr;
+  std::vector<size_t> *taskMarkerOffsets = nullptr;
   bool inHtmlBlock = false;
   std::string htmlBlockContent;
 
@@ -324,6 +325,8 @@ public:
         if (detail) {
           auto *li = static_cast<ENRMRKD_BLOCK_LI_DETAIL *>(detail);
           if (li->is_task) {
+            if (impl->taskMarkerOffsets)
+              impl->taskMarkerOffsets->push_back(li->task_mark_offset);
             node->setAttribute(ATTR_IS_TASK, "true");
             node->setAttribute(ATTR_TASK_CHECKED, (li->task_mark == 'x' || li->task_mark == 'X') ? "true" : "false");
           }
@@ -982,8 +985,10 @@ MD4CParser::MD4CParser() : impl_(std::make_unique<Impl>()) {}
 
 MD4CParser::~MD4CParser() = default;
 
-std::shared_ptr<MarkdownASTNode> MD4CParser::parse(const std::string &markdown, const Md4cFlags &md4cFlags,
-                                                   bool isGFM) {
+std::shared_ptr<MarkdownASTNode> MD4CParser::parse(const std::string &markdown, const Md4cFlags &md4cFlags, bool isGFM,
+                                                   std::vector<size_t> *taskMarkerOffsets) {
+  if (taskMarkerOffsets)
+    taskMarkerOffsets->clear();
   if (markdown.empty()) {
     return std::make_shared<MarkdownASTNode>(NodeType::Document);
   }
@@ -999,6 +1004,7 @@ std::shared_ptr<MarkdownASTNode> MD4CParser::parse(const std::string &markdown, 
   }
 
   impl_->reset(estimatedDepth);
+  impl_->taskMarkerOffsets = taskMarkerOffsets;
   impl_->inputText = markdown.c_str();
   impl_->trackWindowsPaths = md4cFlags.preserveWindowsPaths;
 
@@ -1051,7 +1057,10 @@ std::shared_ptr<MarkdownASTNode> MD4CParser::parse(const std::string &markdown, 
   // Parse the markdown
   int result = enrmrkd_parse(markdown.c_str(), static_cast<ENRMRKD_SIZE>(markdown.size()), &parser, impl_.get());
 
+  impl_->taskMarkerOffsets = nullptr;
   if (result != 0) {
+    if (taskMarkerOffsets)
+      taskMarkerOffsets->clear();
     // Parsing failed, return empty document
     return std::make_shared<MarkdownASTNode>(NodeType::Document);
   }

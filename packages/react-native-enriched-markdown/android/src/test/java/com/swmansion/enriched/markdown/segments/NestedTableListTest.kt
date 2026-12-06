@@ -13,6 +13,7 @@ import android.widget.TextView
 import com.facebook.react.bridge.ReadableMap
 import com.swmansion.enriched.markdown.EnrichedMarkdownInternalText
 import com.swmansion.enriched.markdown.accessibility.AccessibilityLabels
+import com.swmansion.enriched.markdown.highlight.TextHighlightCoordinator
 import com.swmansion.enriched.markdown.parser.MarkdownASTNode
 import com.swmansion.enriched.markdown.parser.MarkdownASTNode.NodeType
 import com.swmansion.enriched.markdown.spans.BaseListSpan
@@ -81,6 +82,24 @@ class NestedTableListTest {
     assertEquals(2, leaves.size)
     assertSame(first, leaves.first())
     assertTrue(leaves.all { it.spoilerOverlay == SpoilerOverlayMode.PARTICLES })
+  }
+
+  @Test
+  fun identicalListItemsKeepTheirRenderedBlockIdentity() {
+    val view = ListContainerView(RuntimeEnvironment.getApplication(), config(styleConfig()))
+    val list = unorderedList(listItem(paragraph(text("Repeat"))), listItem(paragraph(text("Repeat")), table()))
+    view.applyList(RenderedSegment.ListBlock(list, 1L))
+    val coordinator = TextHighlightCoordinator(view) {}
+    coordinator.setBlockViews(view.highlightBlockViews().toList())
+    val repeated =
+      view
+        .descendantSegmentViews()
+        .filterIsInstance<TextView>()
+        .filter { it.text.toString() == "Repeat" }
+        .toList()
+    assertEquals(2, repeated.size)
+    assertEquals(0, coordinator.blockStart(repeated[0]))
+    assertEquals(7, coordinator.blockStart(repeated[1]))
   }
 
   @Test

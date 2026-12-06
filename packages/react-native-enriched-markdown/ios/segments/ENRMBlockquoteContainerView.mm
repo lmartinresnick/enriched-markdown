@@ -385,11 +385,14 @@ static BOOL ENRMBlockquoteIsRTL(MarkdownASTNode *node, ENRMWritingDirectionMode 
   }
 
   // Skip while text is selected so the tap only clears the selection.
-  if (self.onTextPress && !hadSelection) {
+  if ((self.onTextPressWithSource || self.onTextPress) && !hadSelection) {
     NSUInteger index = textPressIndexAtTapLocation(textView, recognizer);
     if (index != NSNotFound) {
       NSString *text = ENRMStringByExpandingLinkPillsAtIndex(ENRMGetAttributedText(textView), &index);
-      self.onTextPress(index, text);
+      if (self.onTextPressWithSource)
+        self.onTextPressWithSource(textView, index, text);
+      else
+        self.onTextPress(index, text);
     }
   }
 }
