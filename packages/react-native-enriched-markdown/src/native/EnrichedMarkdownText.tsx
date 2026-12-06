@@ -485,8 +485,8 @@ export const EnrichedMarkdownText = ({
 
   const handleTextPress = useCallback(
     (e: NativeSyntheticEvent<TextPressEvent>) => {
-      const { index, text } = e.nativeEvent;
-      onTextPress?.({ index, text });
+      const { blockStart, index, text } = e.nativeEvent;
+      onTextPress?.({ blockStart, index, text });
     },
     [onTextPress]
   );

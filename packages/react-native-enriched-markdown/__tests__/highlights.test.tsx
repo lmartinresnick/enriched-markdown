@@ -156,3 +156,17 @@ it('maps the highlight layout event to the public callback', () => {
 
   expect(onHighlightLayout).toHaveBeenCalledWith(event);
 });
+
+it('preserves the tapped native block identity in the public text event', () => {
+  const onTextPress = jest.fn();
+  const { view } = renderNative(
+    <EnrichedMarkdownText
+      markdown="- Repeat\n- Repeat"
+      flavor="github"
+      onTextPress={onTextPress}
+    />
+  );
+  const event = { index: 1, text: 'Repeat', blockStart: 7 };
+  act(() => view().props.onTextPress({ nativeEvent: event }));
+  expect(onTextPress).toHaveBeenCalledWith(event);
+});
