@@ -1861,7 +1861,7 @@ PODS:
     - React-utils (= 0.88.0)
     - ReactNativeDependencies
   - ReactNativeDependencies (0.88.0)
-  - ReactNativeEnrichedMarkdown (1.2.0-t3.20):
+  - ReactNativeEnrichedMarkdown (1.2.0-t3.21):
     - EnrichedMarkdownCore
     - hermes-engine
     - RCTRequired
@@ -2617,7 +2617,7 @@ SPEC CHECKSUMS:
   ReactCodegen: 7b71f4464442e9b6eae41094d11076d56c51c0e3
   ReactCommon: 145a14b942b19fc2fe38927f261955ada56978aa
   ReactNativeDependencies: d3b7423ba1e52525e42085c8470109abde583d2e
-  ReactNativeEnrichedMarkdown: b7fc603bb48449a45110ca84a730634b9f47270d
+  ReactNativeEnrichedMarkdown: a277eb3d70d1882144476b2786dfeb3652041bf2
   RNCAsyncStorage: 3a34af458c28403fc907178ac44bee8f6960ced1
   RNDateTimePicker: b541d17d1cc0b28b52063d455a0e347e52282e1e
   RNGestureHandler: 0124c0b5117c1376f013aaac888ed4134ca88b58
